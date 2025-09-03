@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>قائمة الطعام</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; background: #f9f9f9; }
+    header { background: #b31a1a; color: white; padding: 16px; text-align: center; font-size: 1.7em; }
+    #searchBar { width: calc(100% - 32px); margin: 16px; padding: 12px; font-size: 1.2rem; border-radius: 8px; border: 1px solid #ccc; }
+    .section { margin: 16px; }
+    .section h2 { background: #e0e0e0; padding: 12px; border-radius: 6px; cursor: pointer; font-size: 1.3rem; }
+    .items { display: none; margin-top: 10px; }
+    .item { background: white; border-radius: 8px; padding: 12px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); display: flex; align-items: center; }
+    .item img { width: 80px; height: 80px; object-fit: cover; border-radius: 6px; margin-left: 12px; }
+    .item-info { flex: 1; }
+    .item-name { font-size: 1.25rem; font-weight: bold; margin: 0; }
+    .item-size, .item-ingredients { font-size: 0.95rem; color: #555; margin: 4px 0; }
+    .item-price { font-size: 1.2rem; font-weight: bold; color: #2e7d2e; white-space: nowrap; margin-right: 12px; }
+    @media (max-width: 600px) {
+      .item { flex-direction: column; align-items: flex-start; }
+      .item img { width: 100%; height: auto; margin: 0 0 12px 0; }
+      .item-price { align-self: flex-end; }
+    }
+  </style>
+</head>
+<body>
+  <header>قائمة الطعام</header>
+  <input type="text" id="searchBar" placeholder="ابحث عن طبق...">
+
+  <div id="menu"></div>
+
+  <!-- مكتبة PapaParse -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script>
+    const sheetUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQhpW4Weau8p6ZX7tS201BxNoBOA635JH8sicpSicO8mCMUB0sk9OMHl8O1HwHKBNI6WAiHU2jUXsAX/pub?gid=0&single=true&output=csv";
+
+    async function fetchData() {
+      const res = await fetch(sheetUrl);
+      const csv = await res.text();
+      return new Promise((resolve) => {
+        Papa.parse(csv, {
+          header: true,
+          skipEmptyLines: true,
+          complete: results => resolve(results.data)
+        });
+      });
+    }
+
+    function renderMenu(items) {
+      const menuDiv = document.getElementById("menu");
+      menuDiv.innerHTML = "";
+
+      const sections = [...new Set(items.map(i => i["القسم"]))];
+      sections.forEach(sec => {
+        const sectionDiv = document.createElement("div");
+        sectionDiv.className = "section";
+
+        const header = document.createElement("h2");
+        header.textContent = sec;
+        sectionDiv.appendChild(header);
+
+        const itemsDiv = document.createElement("div");
+        itemsDiv.className = "items";
+
+        items.filter(i => i["القسم"] === sec).forEach(i => {
+          const it = document.createElement("div");
+          it.className = "item";
+          it.innerHTML = `
+            <img src="${i["صورة"]}" alt="${i["اسم الصنف"]}">
+            <div class="item-info">
+              <p class="item-name">${i["اسم الصنف"]}${i["الحجم/الوصف"] && i["الحجم/الوصف"] !== "-" ? " - "+i["الحجم/الوصف"] : ""}</p>
+              <p class="item-ingredients">${i["المكونات"] && i["المكونات"] !== "-" ? i["المكونات"] : ""}</p>
+            </div>
+            <div class="item-price">${i["السعر"]} د.ع</div>
+          `;
+          itemsDiv.appendChild(it);
+        });
+
+        header.addEventListener("click", () => {
+          itemsDiv.style.display = itemsDiv.style.display === "block" ? "none" : "block";
+        });
+
+        sectionDiv.appendChild(itemsDiv);
+        menuDiv.appendChild(sectionDiv);
+      });
+    }
+
+    function setupSearch(items) {
+      document.getElementById("searchBar").addEventListener("input", e => {
+        const q = e.target.value.trim().toLowerCase();
+        const filtered = items.filter(i =>
+          i["اسم الصنف"].toLowerCase().includes(q) ||
+          i["القسم"].toLowerCase().includes(q) ||
+          i["المكونات"].toLowerCase().includes(q)
+        );
+        renderMenu(filtered);
+        document.querySelectorAll(".items").forEach(div => div.style.display = "block");
+      });
+    }
+
+    fetchData().then(items => {
+      renderMenu(items);
+      setupSearch(items);
+    });
+  </script>
+</body>
+</html>
